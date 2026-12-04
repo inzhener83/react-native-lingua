@@ -1,16 +1,68 @@
-# react-native-lingua
+# Lingua
 
-An Expo and React Native language-learning app. The current build includes a Lingua welcome screen and the first onboarding screen.
+Lingua is an Expo / React Native language-learning app with Auth0 email-code and Google sign-in.
 
-## Run locally
+## Current features
 
-1. Install dependencies: `npm ci`
-2. Start Metro: `npx expo start`
-3. Open the project in Expo Go or a simulator that supports Expo SDK 58.
+- Six learning languages: Spanish, French, Japanese, Korean, German, and Mandarin Chinese.
+- Home dashboard with the selected language, current lesson, daily XP, and streak.
+- Lesson and practice lists, lesson details, and locally saved completion state. Every lesson can be opened; the lock icon is visual only.
+- Animated bottom navigation for Home, Learn, AI Teacher, Chat, and Profile.
+- PostHog screen and language-selection events.
+
+AI Teacher and Chat are placeholder screens. Lesson activities and audio teaching prompts are defined in the data, but the activity player and live AI sessions are not implemented yet. Progress is stored on the device and scoped to the Auth0 user ID; it does not sync across devices.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/app/` | Expo Router screens and navigation |
+| `src/components/` | Shared screen UI |
+| `data/` and `types/` | Typed languages, units, lessons, activities, and AI prompts |
+| `store/` | Zustand state persisted through AsyncStorage |
+| `constants/images.ts` | Centralized image sources |
+| `prompt_material/` | Original design references |
+
+## Auth0 setup
+
+The Auth0 application must be **Native**. The public Domain and Client ID are configured in `app.json` and `src/lib/auth0.ts`. Never add the Client Secret to the mobile app.
+
+In Auth0 **Applications → Applications → Duolingo → URLs** (or **Settings → Application URIs** in the older dashboard), add both URLs below, separated by commas, to **Allowed Callback URLs** and **Allowed Logout URLs**, then save. Keep any existing URLs already listed there:
+
+```text
+com.inzhener83.lingua.auth0://dev-wexjge2j4y5ro6m6.us.auth0.com/ios/com.inzhener83.lingua/callback
+com.inzhener83.lingua.auth0://dev-wexjge2j4y5ro6m6.us.auth0.com/android/com.inzhener83.lingua/callback
+```
+
+For email codes, enable **Authentication → Passwordless → Email** for this application and enable **Passwordless OTP** under the application's **Advanced Settings → Grant Types**. The app requests codes rather than links. Enable the Google connection for this application before using its button. If its connection name differs from Auth0's default, update `src/lib/auth0.ts`.
+
+Auth0 SDK 6 requires Android 8.0 (API 26) or newer. The local Expo config plugin in `plugins/withAuth0AndroidMinSdk.js` sets that minimum during prebuild.
+
+## Run on a device
+
+1. Install dependencies: `npm ci`.
+2. Create an Android development build: `npx eas-cli@latest build --platform android --profile development`. EAS may first ask you to log in and link the project. A local Android emulator with the Android SDK installed can also use `npx expo run:android`.
+3. If you used EAS Build, install the resulting APK on your device.
+4. Start Metro: `npx expo start --dev-client`.
+5. Open the installed Lingua development build and connect it to Metro.
+
+`react-native-auth0` contains native code, so Expo Go cannot run this version of the app. Rebuild the development client whenever native packages or app configuration change.
+
+## Analytics
+
+`src/lib/posthog.ts` contains the public PostHog project token and US ingestion host. To use another project, set `EXPO_PUBLIC_POSTHOG_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in `.env.local` (see `.env.example`). These variables are embedded in the app; do not put private API keys in them.
+
+## Android emulator DNS troubleshooting
+
+If an Android emulator cannot resolve Auth0 and requests fail with `Fetch request has been canceled`, restart it with explicit DNS servers:
+
+```bash
+"$HOME/Library/Android/sdk/emulator/emulator" -avd Pixel_10 -dns-server 1.1.1.1,8.8.8.8
+```
+
+Replace `Pixel_10` with your emulator name. If Metro runs on port 8081 but the emulator cannot connect, run `"$HOME/Library/Android/sdk/platform-tools/adb" reverse tcp:8081 tcp:8081`. See the [Android emulator DNS guide](https://developer.android.com/studio/run/emulator-networking-dns).
 
 ## Checks
 
-- `npx expo lint`
-- `npx tsc --noEmit`
-
-Screens live in `src/app/`. The app uses Expo Router, NativeWind v5, and Poppins fonts. Shared image imports are in `constants/images.ts`.
+- `npm run lint`
+- `npm run typecheck`

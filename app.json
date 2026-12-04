@@ -8,7 +8,8 @@
     "scheme": "duolingoclone",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.inzhener83.lingua"
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +18,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.inzhener83.lingua"
     },
     "web": {
       "output": "server",
@@ -43,7 +45,15 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "react-native-auth0",
+        {
+          "domain": "dev-wexjge2j4y5ro6m6.us.auth0.com"
+        }
+      ],
+      "./plugins/withAuth0AndroidMinSdk",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,

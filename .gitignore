@@ -35,6 +35,11 @@ yarn-error.*
 # local env files
 .env*.local
 
+# local editor and agent tooling
+*.code-workspace
+/.agents/skills/
+/skills-lock.json
+
 # typescript
 *.tsbuildinfo
 

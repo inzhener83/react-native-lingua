@@ -27,7 +27,7 @@ export default function OnboardingScreen() {
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-1 px-7 pb-[25px] pt-[18px]">
+        <View className="flex-1 px-7 pb-[113px] pt-[18px]">
           <View className="h-[80px] flex-row items-center justify-center">
             <StyledImage
               source={images.mascotLogo}
@@ -172,31 +172,12 @@ export default function OnboardingScreen() {
             />
           </View>
 
-          <View
-            style={{
-              minHeight: 58,
-              flex: 1,
-              alignItems: "center",
-              justifyContent: "flex-end",
-              paddingBottom: 38,
-            }}
-          >
-            <View
-              accessible
-              accessibilityLabel="Onboarding page 1 of 4"
-              style={{ flexDirection: "row", alignItems: "center", gap: 14 }}
-            >
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#6040F8" }} />
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#E3E3EC" }} />
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#E3E3EC" }} />
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: "#E3E3EC" }} />
-            </View>
-          </View>
+          <View className="min-h-[50px] flex-1" />
 
           <Pressable
             accessibilityRole="button"
-            className="relative h-[76px] w-[329px] max-w-full items-center justify-center rounded-[18px] border border-[#6B56F7] bg-[#5840EC] active:opacity-90"
-            onPress={() => router.replace("/")}
+            className="relative h-[76px] w-[329px] max-w-full self-center items-center justify-center rounded-[18px] border border-[#6B56F7] bg-[#5840EC] active:opacity-90"
+            onPress={() => router.push("/sign-in")}
           >
             <Text className="font-poppins-semibold text-[20px] text-white">
               Get Started

@@ -1,0 +1,58 @@
+import type { SupportedLanguage } from "../types/learning";
+
+export const languages = [
+  {
+    code: "es",
+    name: "Spanish",
+    nativeName: "Español",
+    greeting: "Hola",
+    flagEmoji: "🇪🇸",
+    speechLocale: "es-ES",
+    learnerCountMillions: 28.4,
+  },
+  {
+    code: "fr",
+    name: "French",
+    nativeName: "Français",
+    greeting: "Bonjour",
+    flagEmoji: "🇫🇷",
+    speechLocale: "fr-FR",
+    learnerCountMillions: 19.4,
+  },
+  {
+    code: "ja",
+    name: "Japanese",
+    nativeName: "日本語",
+    greeting: "こんにちは",
+    flagEmoji: "🇯🇵",
+    speechLocale: "ja-JP",
+    learnerCountMillions: 12.7,
+  },
+  {
+    code: "ko",
+    name: "Korean",
+    nativeName: "한국어",
+    greeting: "안녕하세요",
+    flagEmoji: "🇰🇷",
+    speechLocale: "ko-KR",
+    learnerCountMillions: 9.3,
+  },
+  {
+    code: "de",
+    name: "German",
+    nativeName: "Deutsch",
+    greeting: "Hallo",
+    flagEmoji: "🇩🇪",
+    speechLocale: "de-DE",
+    learnerCountMillions: 8.1,
+  },
+  {
+    code: "zh",
+    name: "Chinese",
+    nativeName: "中文",
+    greeting: "你好",
+    flagEmoji: "🇨🇳",
+    speechLocale: "zh-CN",
+    learnerCountMillions: 7.4,
+  },
+] as const satisfies readonly SupportedLanguage[];
