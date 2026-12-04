@@ -4,6 +4,9 @@ import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { Auth0Provider } from "react-native-auth0";
+import { auth0Config } from "@/lib/auth0";
+import { AnalyticsTracker } from "@/components/analytics-tracker";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,5 +31,10 @@ export default function RootLayout() {
     return null;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Auth0Provider domain={auth0Config.domain} clientId={auth0Config.clientId}>
+      <AnalyticsTracker />
+      <Stack screenOptions={{ headerShown: false }} />
+    </Auth0Provider>
+  );
 }
