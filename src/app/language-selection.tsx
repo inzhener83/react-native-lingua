@@ -9,6 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useAuth0 } from "react-native-auth0";
 import { posthog } from "@/lib/posthog";
+import { useFocusedOperation } from "@/hooks/use-focused-operation";
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -22,6 +23,9 @@ export default function LanguageSelectionScreen() {
   const [draftCode, setDraftCode] = useState<LanguageCode | null>(null);
   const selectedCode = draftCode ?? languages.find((item) => item.code === savedCode)?.code ?? "es";
   const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const focusedOperation = useFocusedOperation();
   const visibleLanguages = languages.filter((item) =>
     `${item.name} ${item.nativeName}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
@@ -31,9 +35,20 @@ export default function LanguageSelectionScreen() {
     if (!isLoading && !user) router.replace("/onboarding");
   }, [isLoading, user]);
 
-  function confirmLanguage() {
+  async function confirmLanguage() {
     if (!user) return;
-    selectLanguage(user.sub, selectedCode);
+    const operation = focusedOperation.capture();
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await selectLanguage(user.sub, selectedCode);
+    } catch {
+      if (focusedOperation.isCurrent(operation)) setSaveError(true);
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    if (!focusedOperation.isCurrent(operation)) return;
     posthog?.capture("language_selected", { language: selectedCode });
     Keyboard.dismiss();
     router.replace("/");
@@ -118,17 +133,22 @@ export default function LanguageSelectionScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !canConfirm }}
+              accessibilityState={{ disabled: !canConfirm || saving }}
               className={`mt-[17px] h-[54px] items-center justify-center rounded-[18px] ${
                 canConfirm ? "bg-lingua-deep-purple" : "bg-[#B7B8C4]"
               }`}
-              disabled={!canConfirm}
-              onPress={confirmLanguage}
+              disabled={!canConfirm || saving}
+              onPress={() => void confirmLanguage()}
             >
               <Text className="font-poppins-semibold text-[17px] leading-[25px] text-white">
-                Confirm language
+                {saving ? "Saving..." : "Confirm language"}
               </Text>
             </Pressable>
+            {saveError ? (
+              <Text accessibilityRole="alert" className="mt-2 text-center font-poppins text-[13px] text-lingua-error">
+                Could not save your language. Please try again.
+              </Text>
+            ) : null}
           </View>
 
           <View className="mt-[8px] h-[222px] overflow-hidden">

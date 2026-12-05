@@ -1,29 +1,53 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import type { LanguageCode } from "../types/learning";
+import { useHydrationErrors } from "./hydration-errors";
+import { createMutationQueue, createTrackedStorage } from "./tracked-storage";
 
 type LanguageState = {
   selectedByUser: Record<string, LanguageCode>;
-  selectLanguage: (userId: string, code: LanguageCode) => void;
-  resetSelections: () => void;
+  selectLanguage: (userId: string, code: LanguageCode) => Promise<void>;
+  resetSelections: () => Promise<void>;
 };
+
+const languageStorage = createTrackedStorage<Pick<LanguageState, "selectedByUser">>();
+const enqueueLanguageMutation = createMutationQueue();
 
 export const useLanguageStore = create<LanguageState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       selectedByUser: {},
-      selectLanguage: (userId, code) =>
+      selectLanguage: (userId, code) => enqueueLanguageMutation(async () => {
+        const previous = get().selectedByUser;
         set((state) => ({
           selectedByUser: { ...state.selectedByUser, [userId]: code },
-        })),
-      resetSelections: () => set({ selectedByUser: {} }),
+        }));
+        try {
+          await languageStorage.waitForWrite();
+        } catch (error) {
+          set({ selectedByUser: previous });
+          throw error;
+        }
+      }),
+      resetSelections: () => enqueueLanguageMutation(async () => {
+        const previous = get().selectedByUser;
+        set({ selectedByUser: {} });
+        try {
+          await languageStorage.waitForWrite();
+        } catch (error) {
+          set({ selectedByUser: previous });
+          throw error;
+        }
+      }),
     }),
     {
       name: "lingua-selected-languages",
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: languageStorage.storage,
       partialize: (state) => ({ selectedByUser: state.selectedByUser }),
+      onRehydrateStorage: () => (_state, error) => {
+        useHydrationErrors.getState().setError("language", Boolean(error));
+      },
     },
   ),
 );

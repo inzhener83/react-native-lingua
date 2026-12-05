@@ -6,4 +6,6 @@ const projectToken =
   "phc_tM5GxLMXzcFkYuwVLSxq2RSgRHfJ9XbvSfKjS5Z4Av8C";
 const host = process.env.EXPO_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
 
-export const posthog = new PostHog(projectToken, { host });
+export const posthog = process.env.EXPO_PUBLIC_POSTHOG_ENABLED === "false"
+  ? null
+  : new PostHog(projectToken, { host });

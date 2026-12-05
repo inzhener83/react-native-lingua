@@ -12,6 +12,8 @@ Lingua is an Expo / React Native language-learning app with Auth0 email-code and
 
 AI Teacher and Chat are placeholder screens. Lesson activities and audio teaching prompts are defined in the data, but the activity player and live AI sessions are not implemented yet. Progress is stored on the device and scoped to the Auth0 user ID; it does not sync across devices.
 
+If local learning data cannot be read, the app offers a retry and an explicit reset of the affected store. Because a corrupted store cannot be separated by user, resetting it removes that store's language selections or lesson progress for every account on the device.
+
 ## Project layout
 
 | Path | Purpose |
@@ -50,17 +52,17 @@ Auth0 SDK 6 requires Android 8.0 (API 26) or newer. The local Expo config plugin
 
 ## Analytics
 
-`src/lib/posthog.ts` contains the public PostHog project token and US ingestion host. To use another project, set `EXPO_PUBLIC_POSTHOG_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in `.env.local` (see `.env.example`). These variables are embedded in the app; do not put private API keys in them.
+`src/lib/posthog.ts` contains the public PostHog project token and US ingestion host. To use another project, set `EXPO_PUBLIC_POSTHOG_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` in `.env.local` (see `.env.example`). Set `EXPO_PUBLIC_POSTHOG_ENABLED=false` to disable analytics for an isolated build. These variables are embedded in the app; do not put private API keys in them.
 
 ## Android emulator DNS troubleshooting
 
 If an Android emulator cannot resolve Auth0 and requests fail with `Fetch request has been canceled`, restart it with explicit DNS servers:
 
 ```bash
-"$HOME/Library/Android/sdk/emulator/emulator" -avd Pixel_10 -dns-server 1.1.1.1,8.8.8.8
+"$ANDROID_HOME/emulator/emulator" -avd Pixel_10 -dns-server 1.1.1.1,8.8.8.8
 ```
 
-Replace `Pixel_10` with your emulator name. If Metro runs on port 8081 but the emulator cannot connect, run `"$HOME/Library/Android/sdk/platform-tools/adb" reverse tcp:8081 tcp:8081`. See the [Android emulator DNS guide](https://developer.android.com/studio/run/emulator-networking-dns).
+Set `ANDROID_HOME` to your installed Android SDK path and replace `Pixel_10` with your emulator name. If Metro runs on port 8081 but the emulator cannot connect, run `"$ANDROID_HOME/platform-tools/adb" reverse tcp:8081 tcp:8081`. See the [Android emulator DNS guide](https://developer.android.com/studio/run/emulator-networking-dns).
 
 ## Checks
 

@@ -132,7 +132,7 @@ export function HomeDashboard({ displayName, overview }: HomeDashboardProps) {
             <PlanRow
               icon={{ ios: "book.fill", android: "menu_book", web: "menu_book" }}
               title="Lesson"
-              subtitle={currentLesson?.title ?? "All lessons complete"}
+              subtitle={overview.planLesson?.title ?? "All lessons complete"}
               done={overview.lessonDoneToday}
             />
             <PlanRow

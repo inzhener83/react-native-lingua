@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { Auth0Provider } from "react-native-auth0";
 import { auth0Config } from "@/lib/auth0";
 import { AnalyticsTracker } from "@/components/analytics-tracker";
+import { StorageRecovery } from "@/components/storage-recovery";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,6 +36,7 @@ export default function RootLayout() {
     <Auth0Provider domain={auth0Config.domain} clientId={auth0Config.clientId}>
       <AnalyticsTracker />
       <Stack screenOptions={{ headerShown: false }} />
+      <StorageRecovery />
     </Auth0Provider>
   );
 }

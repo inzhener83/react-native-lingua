@@ -40,6 +40,9 @@ export function getHomeLearningOverview(
   const completedAt = Object.values(completedLessons);
   const todayKey = localDayKey(today);
   const dailyXp = completedAt.filter((date) => localDayKey(new Date(date)) === todayKey).length * XP_PER_LESSON;
+  const completedLessonToday = languageLessons.find(
+    (lesson) => completedLessons[lesson.id] && localDayKey(new Date(completedLessons[lesson.id])) === todayKey,
+  );
 
   return {
     language,
@@ -48,8 +51,7 @@ export function getHomeLearningOverview(
     dailyXp,
     dailyGoal: DAILY_XP_GOAL,
     streak: currentStreak(completedAt, today),
-    lessonDoneToday: languageLessons.some(
-      (lesson) => completedLessons[lesson.id] && localDayKey(new Date(completedLessons[lesson.id])) === todayKey,
-    ),
+    planLesson: completedLessonToday ?? currentLesson,
+    lessonDoneToday: Boolean(completedLessonToday),
   };
 }
