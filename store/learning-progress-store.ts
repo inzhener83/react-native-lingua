@@ -1,7 +1,8 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { useHydrationErrors } from "./hydration-errors";
+import { createTrackedStorage } from "./tracked-storage";
 
 export const XP_PER_LESSON = 10;
 export const DAILY_XP_GOAL = 20;
@@ -12,19 +13,24 @@ type LearningProgressState = {
   completedByUser: Record<string, CompletedLessons>;
   activeLessonByUser: Record<string, string>;
   startLesson: (userId: string, lessonId: string) => void;
-  completeLesson: (userId: string, lessonId: string) => void;
+  completeLesson: (userId: string, lessonId: string) => Promise<void>;
 };
+
+const progressStorage = createTrackedStorage<
+  Pick<LearningProgressState, "completedByUser" | "activeLessonByUser">
+>();
 
 export const useLearningProgressStore = create<LearningProgressState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       completedByUser: {},
       activeLessonByUser: {},
       startLesson: (userId, lessonId) =>
         set((state) => ({
           activeLessonByUser: { ...state.activeLessonByUser, [userId]: lessonId },
         })),
-      completeLesson: (userId, lessonId) =>
+      completeLesson: async (userId, lessonId) => {
+        const previous = get();
         set((state) => {
           const activeLessonByUser = { ...state.activeLessonByUser };
           if (activeLessonByUser[userId] === lessonId) delete activeLessonByUser[userId];
@@ -40,15 +46,28 @@ export const useLearningProgressStore = create<LearningProgressState>()(
             },
             activeLessonByUser,
           };
-        }),
+        });
+        try {
+          await progressStorage.waitForWrite();
+        } catch (error) {
+          set({
+            completedByUser: previous.completedByUser,
+            activeLessonByUser: previous.activeLessonByUser,
+          });
+          throw error;
+        }
+      },
     }),
     {
       name: "lingua-learning-progress",
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: progressStorage.storage,
       partialize: (state) => ({
         completedByUser: state.completedByUser,
         activeLessonByUser: state.activeLessonByUser,
       }),
+      onRehydrateStorage: () => (_state, error) => {
+        useHydrationErrors.getState().setError("progress", Boolean(error));
+      },
     },
   ),
 );

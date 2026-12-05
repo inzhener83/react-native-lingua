@@ -29,8 +29,6 @@ export function LessonsScreen({
   const [bookmarked, setBookmarked] = useState(false);
   const featuredLesson = lessons.find((lesson) => lesson.title === "At the Café") ?? lessons[0];
   const completedCount = lessons.filter((lesson) => completedIds.has(lesson.id)).length;
-  const activePosition = lessons.findIndex((lesson) => lesson.id === activeLessonId) + 1;
-  const startedCount = Math.max(completedCount, activePosition);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }} edges={["top", "left", "right"]}>
@@ -60,7 +58,7 @@ export function LessonsScreen({
               {featuredLesson?.title ?? unit.title}
             </Text>
             <Text className="mt-[1px] font-poppins text-[13px] leading-[20px] text-[#62708F]">
-              Unit {unit.order} • {startedCount} / {lessons.length} lessons
+              Unit {unit.order} • {completedCount} / {lessons.length} lessons
             </Text>
           </View>
           <Pressable

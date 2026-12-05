@@ -9,7 +9,7 @@ import {
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth0 } from "react-native-auth0";
@@ -29,12 +29,32 @@ export default function LessonDetailScreen() {
   const unit = units.find((item) => item.id === lesson?.unitId);
   const isSelectedLanguageLesson = Boolean(unit && unit.languageCode === selectedCode);
   const isCompleted = Boolean(user && lesson && completedByUser[user.sub]?.[lesson.id]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+
+  async function finishLesson() {
+    if (!user || !lesson) return;
+    if (isCompleted) {
+      router.replace("/learn");
+      return;
+    }
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await completeLesson(user.sub, lesson.id);
+      router.replace("/learn");
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
-    if (user && lesson && isSelectedLanguageLesson && !isCompleted) {
+    if (progressHydrated && languageHydrated && user && lesson && isSelectedLanguageLesson && !isCompleted) {
       startLesson(user.sub, lesson.id);
     }
-  }, [isCompleted, isSelectedLanguageLesson, lesson, startLesson, user]);
+  }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]);
 
   if (isLoading || !languageHydrated || !progressHydrated) return null;
 
@@ -137,16 +157,19 @@ export default function LessonDetailScreen() {
             ))}
           </View>
 
+          {saveError ? (
+            <Text accessibilityRole="alert" className="mt-[20px] font-poppins text-[13px] text-lingua-error">
+              Could not save lesson progress. Please try again.
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             className="mt-[28px] min-h-[56px] items-center justify-center rounded-[16px] bg-lingua-deep-purple active:opacity-80"
-            onPress={() => {
-              if (!isCompleted) completeLesson(user.sub, lesson.id);
-              router.replace("/learn");
-            }}
+            disabled={saving}
+            onPress={() => void finishLesson()}
           >
             <Text className="font-poppins-semibold text-[16px] text-white">
-              {isCompleted ? "Back to Lessons" : "Mark lesson complete"}
+              {saving ? "Saving..." : isCompleted ? "Back to Lessons" : "Mark lesson complete"}
             </Text>
           </Pressable>
         </View>
