@@ -9,6 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useAuth0 } from "react-native-auth0";
 import { posthog } from "@/lib/posthog";
+import { useFocusedOperation } from "@/hooks/use-focused-operation";
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -24,6 +25,7 @@ export default function LanguageSelectionScreen() {
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const focusedOperation = useFocusedOperation();
   const visibleLanguages = languages.filter((item) =>
     `${item.name} ${item.nativeName}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
@@ -35,15 +37,18 @@ export default function LanguageSelectionScreen() {
 
   async function confirmLanguage() {
     if (!user) return;
+    const operation = focusedOperation.capture();
     setSaving(true);
     setSaveError(false);
     try {
       await selectLanguage(user.sub, selectedCode);
     } catch {
-      setSaveError(true);
+      if (focusedOperation.isCurrent(operation)) setSaveError(true);
       setSaving(false);
       return;
     }
+    setSaving(false);
+    if (!focusedOperation.isCurrent(operation)) return;
     posthog?.capture("language_selected", { language: selectedCode });
     Keyboard.dismiss();
     router.replace("/");

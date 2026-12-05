@@ -44,7 +44,7 @@ export default function LearnScreen() {
       completedIds={completedIds}
       activeLessonId={activeLessonId}
       onOpenLesson={(lesson) => {
-        if (!completed[lesson.id]) startLesson(user.sub, lesson.id);
+        if (!completed[lesson.id]) void startLesson(user.sub, lesson.id);
         router.push({ pathname: "/lesson/[id]", params: { id: lesson.id } });
       }}
     />

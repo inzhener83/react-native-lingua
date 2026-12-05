@@ -19,3 +19,13 @@ export function createTrackedStorage<State>() {
     waitForWrite: () => latestWrite,
   };
 }
+
+export function createMutationQueue() {
+  // Keep the optimistic update, save, and any rollback together.
+  let previous: Promise<void> = Promise.resolve();
+  return (mutation: () => Promise<void>): Promise<void> => {
+    const operation = previous.then(mutation);
+    previous = operation.catch(() => {});
+    return operation;
+  };
+}

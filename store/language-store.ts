@@ -3,21 +3,22 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { LanguageCode } from "../types/learning";
 import { useHydrationErrors } from "./hydration-errors";
-import { createTrackedStorage } from "./tracked-storage";
+import { createMutationQueue, createTrackedStorage } from "./tracked-storage";
 
 type LanguageState = {
   selectedByUser: Record<string, LanguageCode>;
   selectLanguage: (userId: string, code: LanguageCode) => Promise<void>;
-  resetSelections: () => void;
+  resetSelections: () => Promise<void>;
 };
 
 const languageStorage = createTrackedStorage<Pick<LanguageState, "selectedByUser">>();
+const enqueueLanguageMutation = createMutationQueue();
 
 export const useLanguageStore = create<LanguageState>()(
   persist(
     (set, get) => ({
       selectedByUser: {},
-      selectLanguage: async (userId, code) => {
+      selectLanguage: (userId, code) => enqueueLanguageMutation(async () => {
         const previous = get().selectedByUser;
         set((state) => ({
           selectedByUser: { ...state.selectedByUser, [userId]: code },
@@ -28,8 +29,17 @@ export const useLanguageStore = create<LanguageState>()(
           set({ selectedByUser: previous });
           throw error;
         }
-      },
-      resetSelections: () => set({ selectedByUser: {} }),
+      }),
+      resetSelections: () => enqueueLanguageMutation(async () => {
+        const previous = get().selectedByUser;
+        set({ selectedByUser: {} });
+        try {
+          await languageStorage.waitForWrite();
+        } catch (error) {
+          set({ selectedByUser: previous });
+          throw error;
+        }
+      }),
     }),
     {
       name: "lingua-selected-languages",

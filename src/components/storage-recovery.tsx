@@ -18,6 +18,7 @@ export function StorageRecovery() {
     setMessage(null);
     try {
       if (reset) {
+        // A corrupt store cannot be parsed into per-account records.
         const keys = [
           languageFailed ? "lingua-selected-languages" : null,
           progressFailed ? "lingua-learning-progress" : null,
@@ -48,7 +49,7 @@ export function StorageRecovery() {
             Learning data unavailable
           </Text>
           <Text className="mt-3 font-poppins text-[15px] leading-[24px] text-lingua-secondary">
-            The app could not read saved data on this device. Retry first. Resetting affected data will remove its saved language or lesson progress.
+            The app could not read saved data on this device. Retry first. Resetting an affected store removes its saved language or lesson progress for every account on this device.
           </Text>
           {message ? (
             <Text accessibilityRole="alert" className="mt-4 font-poppins text-[14px] text-lingua-error">
@@ -72,7 +73,7 @@ export function StorageRecovery() {
             onPress={() => void recover(true)}
           >
             <Text className="font-poppins-medium text-[15px] text-lingua-error">
-              Reset affected local data
+              Reset affected data for all accounts
             </Text>
           </Pressable>
         </View>

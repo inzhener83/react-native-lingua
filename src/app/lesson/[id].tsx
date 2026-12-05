@@ -1,4 +1,5 @@
 import { LessonArtwork } from "@/components/lesson-artwork";
+import { useFocusedOperation } from "@/hooks/use-focused-operation";
 import { lessons } from "../../../data/lessons";
 import { units } from "../../../data/units";
 import { useLanguageStore, useLanguageStoreHydrated } from "../../../store/language-store";
@@ -31,28 +32,27 @@ export default function LessonDetailScreen() {
   const isCompleted = Boolean(user && lesson && completedByUser[user.sub]?.[lesson.id]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const focusedOperation = useFocusedOperation();
 
   async function finishLesson() {
     if (!user || !lesson) return;
-    if (isCompleted) {
-      router.replace("/learn");
-      return;
-    }
+    const operation = focusedOperation.capture();
     setSaving(true);
     setSaveError(false);
     try {
       await completeLesson(user.sub, lesson.id);
-      router.replace("/learn");
     } catch {
-      setSaveError(true);
+      if (focusedOperation.isCurrent(operation)) setSaveError(true);
+      return;
     } finally {
       setSaving(false);
     }
+    if (focusedOperation.isCurrent(operation)) router.replace("/learn");
   }
 
   useEffect(() => {
     if (progressHydrated && languageHydrated && user && lesson && isSelectedLanguageLesson && !isCompleted) {
-      startLesson(user.sub, lesson.id);
+      void startLesson(user.sub, lesson.id);
     }
   }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]);
 
