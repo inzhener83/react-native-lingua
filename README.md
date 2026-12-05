@@ -12,6 +12,8 @@ Lingua is an Expo / React Native language-learning app with Auth0 email-code and
 
 AI Teacher and Chat are placeholder screens. Lesson activities and audio teaching prompts are defined in the data, but the activity player and live AI sessions are not implemented yet. Progress is stored on the device and scoped to the Auth0 user ID; it does not sync across devices.
 
+If local learning data cannot be read, the app offers a retry and an explicit reset of the affected store. Because a corrupted store cannot be separated by user, resetting it removes that store's language selections or lesson progress for every account on the device.
+
 ## Project layout
 
 | Path | Purpose |

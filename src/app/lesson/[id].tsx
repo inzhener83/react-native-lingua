@@ -32,6 +32,7 @@ export default function LessonDetailScreen() {
   const isCompleted = Boolean(user && lesson && completedByUser[user.sub]?.[lesson.id]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [startError, setStartError] = useState(false);
   const focusedOperation = useFocusedOperation();
 
   async function finishLesson() {
@@ -52,7 +53,12 @@ export default function LessonDetailScreen() {
 
   useEffect(() => {
     if (progressHydrated && languageHydrated && user && lesson && isSelectedLanguageLesson && !isCompleted) {
-      void startLesson(user.sub, lesson.id);
+      let active = true;
+      void startLesson(user.sub, lesson.id).then(
+        () => { if (active) setStartError(false); },
+        () => { if (active) setStartError(true); },
+      );
+      return () => { active = false; };
     }
   }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]);
 
@@ -112,6 +118,11 @@ export default function LessonDetailScreen() {
           <Text className="mt-[4px] font-poppins text-[14px] leading-[22px] text-[#687694]">
             {lesson.description}
           </Text>
+          {startError && !isCompleted ? (
+            <Text accessibilityRole="alert" className="mt-[12px] font-poppins text-[13px] text-lingua-error">
+              Could not save your place in this lesson. You can still finish it.
+            </Text>
+          ) : null}
 
           <Text className="mt-[26px] font-poppins-semibold text-[18px] text-lingua-text">
             Today&apos;s goals
