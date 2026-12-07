@@ -4,11 +4,11 @@ import { Link } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { useAuth0 } from "react-native-auth0";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileScreen() {
-  const { clearSession, user } = useAuth0();
+  const { clearCredentials, clearSession, user } = useAuth0();
   const selectedCode = useLanguageStore((state) =>
     user ? state.selectedByUser[user.sub] ?? null : null,
   );
@@ -20,7 +20,11 @@ export default function ProfileScreen() {
     setSigningOut(true);
     setSignOutError(false);
     try {
-      await clearSession();
+      if (Platform.OS === "web") {
+        await clearSession();
+      } else {
+        await clearCredentials();
+      }
     } catch {
       setSignOutError(true);
     } finally {

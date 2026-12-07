@@ -160,7 +160,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                   if (error) setError(null);
                 }}
                 placeholder="alex@gmail.com"
-                placeholderTextColor="#0D1328"
+                placeholderTextColor="#A6AEBE"
                 style={{ padding: 0 }}
                 underlineColorAndroid="transparent"
                 value={email}

@@ -6,6 +6,8 @@ export const images = {
   treasure: require("@/assets/images/treasure.png"),
   palace: require("@/assets/images/palace.png"),
   lessonCafeReference: require("@/assets/images/lesson-cafe-reference.png"),
+  aiTeacherRoom: require("@/assets/images/ai-teacher-room.jpg"),
+  aiTeacherPortrait: require("@/assets/images/ai-teacher-portrait.jpg"),
   lessonCoverFor: (lessonId: string) => ({
     uri: `https://picsum.photos/seed/lingua-${encodeURIComponent(lessonId)}/900/560`,
   }),

@@ -1,11 +1,11 @@
 import { LessonsScreen } from "@/components/lessons-screen";
-import { lessons } from "../../../data/lessons";
-import { units } from "../../../data/units";
-import { useLanguageStore } from "../../../store/language-store";
+import { lessons } from "../../../../data/lessons";
+import { units } from "../../../../data/units";
+import { useLanguageStore } from "../../../../store/language-store";
 import {
   useLearningProgressHydrated,
   useLearningProgressStore,
-} from "../../../store/learning-progress-store";
+} from "../../../../store/learning-progress-store";
 import { router } from "expo-router";
 import { useAuth0 } from "react-native-auth0";
 
@@ -42,7 +42,7 @@ export default function LearnScreen() {
       lessons={unitLessons}
       completedIds={completedIds}
       activeLessonId={activeLessonId}
-      onOpenLesson={(lesson) => router.push({ pathname: "/lesson/[id]", params: { id: lesson.id } })}
+      onOpenLesson={(lesson) => router.push({ pathname: "/learn/[id]", params: { id: lesson.id } })}
     />
   );
 }
