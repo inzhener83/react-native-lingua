@@ -6,15 +6,18 @@ import { Pressable, Text, View } from "react-native";
 type LanguageCardProps = {
   language: SupportedLanguage;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
 };
 
-export function LanguageCard({ language, selected, onPress }: LanguageCardProps) {
+export function LanguageCard({ language, selected, disabled, onPress }: LanguageCardProps) {
   return (
     <Pressable
       accessibilityLabel={`${language.name}, ${language.learnerCountMillions.toFixed(1)} million learners`}
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      aria-checked={selected}
       className={`h-[80px] flex-row items-center rounded-[20px] px-[14px] ${
         selected
           ? "border-2 border-[#8F6AFF] bg-[#F8F7FF]"

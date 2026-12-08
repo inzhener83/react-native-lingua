@@ -106,6 +106,7 @@ export function AnimatedTabBar({
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               className="flex-1 items-center justify-center"
               onPress={() => {
                 const event = emitter.emit({

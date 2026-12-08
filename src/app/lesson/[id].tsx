@@ -1,4 +1,5 @@
 import { LessonArtwork } from "@/components/lesson-artwork";
+import { useFocusedOperation } from "@/hooks/use-focused-operation";
 import { lessons } from "../../../data/lessons";
 import { units } from "../../../data/units";
 import { useLanguageStore, useLanguageStoreHydrated } from "../../../store/language-store";
@@ -6,10 +7,10 @@ import {
   useLearningProgressHydrated,
   useLearningProgressStore,
 } from "../../../store/learning-progress-store";
-import { Link, router, useLocalSearchParams } from "expo-router";
+import { Link, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useEffect } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth0 } from "react-native-auth0";
@@ -29,12 +30,37 @@ export default function LessonDetailScreen() {
   const unit = units.find((item) => item.id === lesson?.unitId);
   const isSelectedLanguageLesson = Boolean(unit && unit.languageCode === selectedCode);
   const isCompleted = Boolean(user && lesson && completedByUser[user.sub]?.[lesson.id]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [startError, setStartError] = useState(false);
+  const focusedOperation = useFocusedOperation();
 
-  useEffect(() => {
-    if (user && lesson && isSelectedLanguageLesson && !isCompleted) {
-      startLesson(user.sub, lesson.id);
+  async function finishLesson() {
+    if (!user || !lesson) return;
+    const operation = focusedOperation.capture();
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await completeLesson(user.sub, lesson.id);
+    } catch {
+      if (focusedOperation.isCurrent(operation)) setSaveError(true);
+      return;
+    } finally {
+      setSaving(false);
     }
-  }, [isCompleted, isSelectedLanguageLesson, lesson, startLesson, user]);
+    if (focusedOperation.isCurrent(operation)) router.replace("/learn");
+  }
+
+  useFocusEffect(useCallback(() => {
+    if (progressHydrated && languageHydrated && user && lesson && isSelectedLanguageLesson && !isCompleted) {
+      let active = true;
+      void startLesson(user.sub, lesson.id).then(
+        () => { if (active) setStartError(false); },
+        () => { if (active) setStartError(true); },
+      );
+      return () => { active = false; };
+    }
+  }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]));
 
   if (isLoading || !languageHydrated || !progressHydrated) return null;
 
@@ -92,6 +118,11 @@ export default function LessonDetailScreen() {
           <Text className="mt-[4px] font-poppins text-[14px] leading-[22px] text-[#687694]">
             {lesson.description}
           </Text>
+          {startError && !isCompleted ? (
+            <Text accessibilityRole="alert" className="mt-[12px] font-poppins text-[13px] text-lingua-error">
+              Could not save your place in this lesson. You can still finish it.
+            </Text>
+          ) : null}
 
           <Text className="mt-[26px] font-poppins-semibold text-[18px] text-lingua-text">
             Today&apos;s goals
@@ -137,16 +168,19 @@ export default function LessonDetailScreen() {
             ))}
           </View>
 
+          {saveError ? (
+            <Text accessibilityRole="alert" className="mt-[20px] font-poppins text-[13px] text-lingua-error">
+              Could not save lesson progress. Please try again.
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             className="mt-[28px] min-h-[56px] items-center justify-center rounded-[16px] bg-lingua-deep-purple active:opacity-80"
-            onPress={() => {
-              if (!isCompleted) completeLesson(user.sub, lesson.id);
-              router.replace("/learn");
-            }}
+            disabled={saving}
+            onPress={() => void finishLesson()}
           >
             <Text className="font-poppins-semibold text-[16px] text-white">
-              {isCompleted ? "Back to Lessons" : "Mark lesson complete"}
+              {saving ? "Saving..." : isCompleted ? "Back to Lessons" : "Mark lesson complete"}
             </Text>
           </Pressable>
         </View>
