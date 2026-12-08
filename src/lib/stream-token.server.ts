@@ -73,33 +73,39 @@ async function postToStream(path: string, body: object, apiKey: string, secret: 
       ? body.code : undefined;
     throw new Error(`Stream request failed (HTTP ${response.status}${code === undefined ? "" : `, code ${code}`})`);
   }
+  return response;
 }
 
 export async function ensureStreamUser(userId: string, apiKey: string, secret: string) {
   await postToStream("/users", { users: { [userId]: { id: userId } } }, apiKey, secret);
 }
 
-export async function endLessonCall(call: { type: string; id: string }, apiKey: string, secret: string) {
-  await postToStream(`/video/call/${call.type}/${call.id}/mark_ended`, {}, apiKey, secret, true);
+export async function endLessonCall(userId: string, id: string, apiKey: string, secret: string) {
+  const path = `/video/call/audio_call/${id}/mark_ended`;
+  const response = await postToStream(path, {}, apiKey, secret, true);
+  if (response.status === 404) {
+    // Reserve the same ID in Stream so a late create cannot introduce an active call.
+    await getOrCreateLessonCall(userId, id, { cancelled: true }, apiKey, secret);
+    await postToStream(path, {}, apiKey, secret);
+  }
 }
 
 export function lessonCallPrefix(userId: string) {
   return `${userId.slice(7, 31)}-`;
 }
 
-export async function createLessonCall(
+function getOrCreateLessonCall(
   userId: string,
   id: string,
-  lesson: { id: string; languageCode: string },
+  custom: { lessonId: string; languageCode: string } | { cancelled: true },
   apiKey: string,
   secret: string,
 ) {
-  const type = "audio_call";
-  await postToStream(`/video/call/${type}/${id}`, {
+  return postToStream(`/video/call/audio_call/${id}`, {
     data: {
       created_by_id: userId,
       members: [{ user_id: userId }],
-      custom: { lessonId: lesson.id, languageCode: lesson.languageCode },
+      custom,
       video: false,
       settings_override: {
         limits: { max_duration_seconds: 1200 },
@@ -111,7 +117,22 @@ export async function createLessonCall(
       },
     },
   }, apiKey, secret);
-  return { type, id };
+}
+
+export async function createLessonCall(
+  userId: string,
+  id: string,
+  lesson: { id: string; languageCode: string },
+  apiKey: string,
+  secret: string,
+) {
+  const response = await getOrCreateLessonCall(userId, id, {
+    lessonId: lesson.id,
+    languageCode: lesson.languageCode,
+  }, apiKey, secret);
+  const data = await response.json() as { created?: boolean; call?: { ended_at?: string; custom?: { cancelled?: boolean } } };
+  if (data.created !== true || data.call?.ended_at || data.call?.custom?.cancelled) return null;
+  return { type: "audio_call", id };
 }
 
 export async function createStreamToken(userId: string, secret: string) {

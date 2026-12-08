@@ -32,7 +32,7 @@ export async function DELETE(request: Request) {
     const userId = await verifyAuth0User(accessToken);
     if (!userId) return Response.json({ error: "Invalid sign-in session" }, { status: 401 });
     if (!id.startsWith(lessonCallPrefix(userId))) return Response.json({ error: "Unknown call" }, { status: 404 });
-    await endLessonCall({ id, type: "audio_call" }, apiKey, apiSecret);
+    await endLessonCall(userId, id, apiKey, apiSecret);
     return new Response(null, { status: 204, headers: noCache });
   } catch {
     return Response.json({ error: "Could not end the audio call" }, { status: 502 });
@@ -70,11 +70,12 @@ export async function POST(request: Request) {
     const teacher = body.teacher ? getVisionAgentConfig() : null;
     // The token route provisions the same user before the client requests a call.
     const call = await createLessonCall(userId, body.id, { id: lesson.id, languageCode: unit.languageCode }, apiKey, apiSecret);
+    if (!call) return Response.json({ error: "The call ID is no longer available" }, { status: 409 });
     if (teacher) {
       try {
         await startVisionAgent(teacher, call);
       } catch {
-        await endLessonCall(call, apiKey, apiSecret).catch(() => {
+        await endLessonCall(userId, call.id, apiKey, apiSecret).catch(() => {
           console.error("Could not close the lesson call after teacher setup failed.");
         });
         return Response.json({ error: "Could not start the AI teacher" }, { status: 502 });

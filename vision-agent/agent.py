@@ -12,6 +12,7 @@ load_dotenv(ROOT / ".env.local")
 load_dotenv(ROOT / ".env")
 
 from fastapi import Depends, Header, HTTPException, Request
+from getstream import AsyncStream
 from vision_agents.core import Agent, AgentLauncher, Runner, ServeOptions, User
 from vision_agents.core.agents.conversation import InMemoryConversation
 from vision_agents.core.instructions import Instructions
@@ -125,7 +126,8 @@ async def join_call(agent: Agent, call_type: str, call_id: str) -> None:
         logger.error("The teacher session ended with an error (%s)", type(error).__name__)
         try:
             async with asyncio.timeout(5):
-                await call.end()
+                async with AsyncStream() as stream:
+                    await stream.video.call(call_type, call_id).end()
         except Exception as end_error:
             logger.error("Could not end the failed lesson call (%s)", type(end_error).__name__)
     finally:

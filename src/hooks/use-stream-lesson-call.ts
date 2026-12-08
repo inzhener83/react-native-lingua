@@ -77,6 +77,10 @@ export function useStreamLessonCall(stopLocalAudio: () => Promise<void>) {
         if (current.current !== session) return;
         if (pendingCleanup.current) {
           const previous = pendingCleanup.current;
+          if (previous.remote) {
+            const { accessToken } = await getCredentials();
+            previous.remote.accessToken = accessToken;
+          }
           await closeCall(previous);
           if (pendingCleanup.current === previous) pendingCleanup.current = null;
         }

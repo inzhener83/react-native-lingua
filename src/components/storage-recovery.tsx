@@ -1,11 +1,22 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useHydrationErrors } from "../../store/hydration-errors";
 import { useLanguageStore } from "../../store/language-store";
 import { useLearningProgressStore } from "../../store/learning-progress-store";
+
+function isCorrupt(value: string | null) {
+  if (value === null) return false;
+  try {
+    JSON.parse(value);
+    return false;
+  } catch (error) {
+    if (error instanceof SyntaxError) return true;
+    throw error;
+  }
+}
 
 export function StorageRecovery() {
   const languageFailed = useHydrationErrors((state) => state.language);
@@ -20,12 +31,11 @@ export function StorageRecovery() {
     setMessage(null);
     try {
       if (reset) {
-        // A corrupt store cannot be parsed into per-account records.
-        const failures = useHydrationErrors.getState();
-        const keys = resettable.filter((key) => key === "lingua-selected-languages"
-          ? failures.language === "corrupt" : failures.progress === "corrupt");
-        if (keys.length === 0) return;
-        await AsyncStorage.multiRemove(keys);
+        // Browser tabs share these keys and AsyncStorage has no conditional delete.
+        if (Platform.OS === "web") return;
+        const values = await AsyncStorage.multiGet(resettable);
+        const keys = values.filter(([, value]) => isCorrupt(value)).map(([key]) => key);
+        if (keys.length > 0) await AsyncStorage.multiRemove(keys);
       }
 
       await Promise.all([
@@ -37,11 +47,13 @@ export function StorageRecovery() {
         failures.language === "corrupt" ? "lingua-selected-languages" : null,
         failures.progress === "corrupt" ? "lingua-learning-progress" : null,
       ].filter((key): key is string => key !== null);
-      setResettable(recoverable);
+      setResettable(Platform.OS === "web" ? [] : recoverable);
       if (failures.language || failures.progress) {
-        setMessage(recoverable.length
-          ? "Some saved data is corrupted. You can retry or reset the corrupted data."
-          : "Device storage is unavailable. Try again.");
+        setMessage(recoverable.length === 0
+          ? "Device storage is unavailable. Try again."
+          : Platform.OS === "web"
+            ? "Some saved data in this browser is corrupted."
+            : "Some saved data is corrupted. You can retry or reset the corrupted data.");
       }
     } catch {
       setMessage("Could not access device storage. Please try again.");
@@ -59,7 +71,8 @@ export function StorageRecovery() {
             Learning data unavailable
           </Text>
           <Text className="mt-3 font-poppins text-[15px] leading-[24px] text-lingua-secondary">
-            The app could not read saved data on this device. Retry first. Resetting an affected store removes its saved language or lesson progress for every account on this device.
+            The app could not read saved data on this device. Try loading it again.
+            {resettable.length > 0 ? " Resetting removes the corrupted language or lesson progress data for every account on this device." : ""}
           </Text>
           {message ? (
             <Text accessibilityRole="alert" className="mt-4 font-poppins text-[14px] text-lingua-error">

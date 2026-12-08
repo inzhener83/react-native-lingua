@@ -11,10 +11,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
 export default function HomeScreen() {
-  const [day, setDay] = useState(() => {
-    const date = new Date();
-    return { date, label: date.toDateString() };
-  });
+  const [today, setToday] = useState(() => new Date());
   const { user } = useAuth0();
   const selectedCode = useLanguageStore((state) =>
     user ? state.selectedByUser[user.sub] ?? null : null,
@@ -26,8 +23,7 @@ export default function HomeScreen() {
     let timer: ReturnType<typeof setTimeout>;
     const refreshAtMidnight = () => {
       const now = new Date();
-      const label = now.toDateString();
-      setDay((previous) => previous.label === label ? previous : { date: now, label });
+      setToday(now);
       const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       clearTimeout(timer);
       timer = setTimeout(refreshAtMidnight, nextDay.getTime() - now.getTime() + 1000);
@@ -50,7 +46,7 @@ export default function HomeScreen() {
   const displayName = accountName && !accountName.includes("@")
     ? accountName.split(/\s+/)[0]
     : user.email?.split("@")[0] || "friend";
-  const overview = getHomeLearningOverview(selectedCode, completedByUser[user.sub] ?? {}, day.date);
+  const overview = getHomeLearningOverview(selectedCode, completedByUser[user.sub] ?? {}, today);
 
   return <HomeDashboard displayName={displayName} overview={overview} />;
 }
