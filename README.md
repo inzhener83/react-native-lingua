@@ -58,9 +58,9 @@ Auth0 SDK 6 requires Android 8.0 (API 26) or newer. The local Expo config plugin
 
 The API route `POST /api/stream-token` verifies the signed-in user with Auth0, creates their Stream user if needed, and issues a one-hour Stream user token. Set `STREAM_API_KEY` and `STREAM_API_SECRET` in `.env.local` for local development. Keep the secret on the API server. Never prefix it with `EXPO_PUBLIC_` or put it in `app.json`.
 
-In the mobile development build, open **Learn → a lesson → Start call**. The app connects to Stream and calls `POST /api/stream-call` to create an audio-only call for that lesson and language. The microphone is muted on entry. Use **Unmute**, **Mute**, and **End call**. Local phrase practice is available outside the call.
+In the mobile development build, open **Learn → a lesson → Start AI call**. Choose **Stream only** to call without the AI teacher. The API allocates the call ID before creating the audio-only call, so the app can clean up even if the create response is lost. The screen identifies the active call mode before you unmute. Local phrase practice is available outside the call.
 
-Production builds need the API routes deployed to a server and the Expo Router `origin` set to that server's HTTPS URL. Set the Stream variables as server environment secrets on that host. The Stream Video SDK and its native WebRTC dependencies require a development build for local testing.
+Deploy the API routes and set `EXPO_PUBLIC_STREAM_API_ORIGIN` to their HTTPS origin when building the production app. Leave it empty to use Metro's API routes during local development. Set the Stream credentials as server environment secrets on the API host. The Stream Video SDK and its native WebRTC dependencies require a development build for local testing.
 
 ## Run the AI teacher locally
 
@@ -68,9 +68,9 @@ The Python service in `vision-agent/` joins the Stream call created for the sele
 
 1. Keep the existing Stream credentials in the repository's `.env.local` or `.env`. Add `OPENAI_API_KEY` and `VISION_AGENT_SERVICE_TOKEN` to the same file. Generate a service token with `openssl rand -hex 32`. The app server and Python service use the same service token to authenticate session requests.
 2. From the repository root, start the teacher with `uv run --project vision-agent --locked vision-agent/agent.py serve --host 127.0.0.1 --port 8000`. The first run may download the SDK's speech detection model. Check `http://127.0.0.1:8000/ready`.
-3. Add `VISION_AGENT_URL=http://127.0.0.1:8000` to the same environment file and restart Metro. In Lingua, select a lesson and tap **Start call**. The Expo server sends the new call ID to the teacher service. Tap **Unmute** to answer the teacher.
+3. Add `VISION_AGENT_URL=http://127.0.0.1:8000` to the same environment file and restart Metro. In Lingua, select a lesson and tap **Start AI call**. The Expo server sends the new call ID to the teacher service. Tap **Unmute** to answer the teacher.
 
-Without `VISION_AGENT_URL`, Lingua starts the standard Stream call. When hosting the services separately, use the Python service URL reachable by the Expo server and set the service token on both servers. Keep `OPENAI_API_KEY` on the Python server.
+Without `VISION_AGENT_URL`, Lingua reports a Stream-only call. When hosting the services separately, use an HTTPS Python service URL reachable by the Expo server and set the service token on both servers. The Python service limits each learner to one active AI call per process. Keep `OPENAI_API_KEY` on the Python server.
 
 ## Android emulator DNS troubleshooting
 

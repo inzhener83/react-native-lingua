@@ -34,44 +34,28 @@ export function StreamConnection({ children }: PropsWithChildren) {
         await disconnecting.current;
         const session = await fetchSession();
         if (!active) throw new Error("Sign in again to start an audio call.");
-        let reportConnectionError: (error: Error) => void = () => undefined;
-        const connectionFailed = new Promise<never>((_, reject) => {
-          reportConnectionError = reject;
-        });
         const nextClient = createStreamClient({
           apiKey: session.apiKey,
-          user: { id: session.userId },
-          token: session.token,
-          tokenProvider: async () => {
+          options: { maxConnectUserRetries: 2, defaultWsTimeout: 10_000 },
+        });
+        client = nextClient;
+        let initialToken = session.token;
+        try {
+          await nextClient.connectUser({ id: session.userId }, async () => {
+            if (initialToken) {
+              const token = initialToken;
+              initialToken = "";
+              return token;
+            }
             const refreshed = await fetchSession();
             if (!active || refreshed.userId !== session.userId || refreshed.apiKey !== session.apiKey) {
               throw new Error("Stream session changed.");
             }
             return refreshed.token;
-          },
-          options: {
-            maxConnectUserRetries: 2,
-            persistUserOnConnectionFailure: true,
-            onConnectUserError: reportConnectionError,
-          },
-        });
-        client = nextClient;
-        if (!nextClient.state.connectedUser) {
-          let unsubscribe = () => {};
-          const connected = new Promise<void>((resolve) => {
-            const subscription = nextClient.state.connectedUser$.subscribe((connectedUser) => {
-              if (connectedUser) resolve();
-            });
-            unsubscribe = () => subscription.unsubscribe();
           });
-          try {
-            await Promise.race([connected, connectionFailed]);
-          } catch (error) {
-            if (active) await nextClient.disconnectUser().catch(() => undefined);
-            throw error;
-          } finally {
-            unsubscribe();
-          }
+        } catch (error) {
+          if (active) await nextClient.disconnectUser().catch(() => undefined);
+          throw error;
         }
         if (!active) throw new Error("Sign in again to start an audio call.");
         return nextClient;

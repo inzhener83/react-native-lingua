@@ -36,7 +36,7 @@ export default function LanguageSelectionScreen() {
   }, [isLoading, user]);
 
   async function confirmLanguage() {
-    if (!user) return;
+    if (!user || saving || !canConfirm) return;
     const operation = focusedOperation.capture();
     setSaving(true);
     setSaveError(false);
@@ -118,6 +118,7 @@ export default function LanguageSelectionScreen() {
                     key={item.code}
                     language={item}
                     selected={item.code === selectedCode}
+                    disabled={saving}
                     onPress={() => {
                       setDraftCode(item.code);
                       Keyboard.dismiss();

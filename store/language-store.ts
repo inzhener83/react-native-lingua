@@ -46,7 +46,7 @@ export const useLanguageStore = create<LanguageState>()(
       storage: languageStorage.storage,
       partialize: (state) => ({ selectedByUser: state.selectedByUser }),
       onRehydrateStorage: () => (_state, error) => {
-        useHydrationErrors.getState().setError("language", Boolean(error));
+        useHydrationErrors.getState().setError("language", error);
       },
     },
   ),

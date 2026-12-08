@@ -4,21 +4,27 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { useAuth0 } from "react-native-auth0";
 import { useStreamClient } from "@/components/stream-connection";
-import { startStreamLessonCall } from "@/lib/stream";
+import { endStreamLessonCall, prepareStreamLessonCall, startStreamLessonCall } from "@/lib/stream";
 import { supportsStreamCalls } from "@/lib/stream-sdk";
 
 type CallStatus = "idle" | "loading" | "connecting" | "joined" | "ending" | "ended" | "error";
 type LessonSession = {
   setup?: Promise<void>;
   call?: Call;
+  remote?: { id: string; accessToken: string };
   unsubscribe?: () => void;
 };
 
-async function closeCall(call: Call) {
+async function closeCall(session: LessonSession) {
+  const { remote } = session;
   try {
-    if (!call.state.endedAt) await call.endCall();
+    if (session.call && session.call.state.callingState !== "left") await session.call.leave();
   } finally {
-    if (call.state.callingState !== "left") await call.leave();
+    if (remote && !session.call?.state.endedAt) {
+      await endStreamLessonCall(remote.accessToken, remote.id).catch(() => {
+        return endStreamLessonCall(remote.accessToken, remote.id);
+      });
+    }
   }
 }
 
@@ -27,18 +33,22 @@ export function useStreamLessonCall(stopLocalAudio: () => Promise<void>) {
   const { getCredentials } = useAuth0();
   const current = useRef<LessonSession | null>(null);
   const cleanup = useRef(Promise.resolve());
+  const pendingCleanup = useRef<LessonSession | null>(null);
   const micPending = useRef(false);
   const [status, setStatus] = useState<CallStatus>("idle");
   const [muted, setMuted] = useState(true);
   const [micBusy, setMicBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [teacher, setTeacher] = useState(false);
 
   const release = useCallback((session: LessonSession) => {
     current.current = null;
     session.unsubscribe?.();
     const result = (async () => {
       await session.setup;
-      if (session.call) await closeCall(session.call);
+      if (session.remote) pendingCleanup.current = session;
+      await closeCall(session);
+      if (pendingCleanup.current === session) pendingCleanup.current = null;
     })();
     cleanup.current = result.catch(() => undefined);
     return result;
@@ -52,27 +62,45 @@ export function useStreamLessonCall(stopLocalAudio: () => Promise<void>) {
     };
   }, [release]));
 
-  function start(lessonId: string, languageCode: string) {
+  function start(lessonId: string, languageCode: string, withTeacher = true) {
     if (current.current || !supportsStreamCalls) return;
     const session: LessonSession = {};
     current.current = session;
     setStatus("loading");
     setError(null);
     setMuted(true);
+    setTeacher(false);
 
     session.setup = (async () => {
       try {
         await cleanup.current;
+        if (current.current !== session) return;
+        if (pendingCleanup.current) {
+          const previous = pendingCleanup.current;
+          await closeCall(previous);
+          if (pendingCleanup.current === previous) pendingCleanup.current = null;
+        }
         if (current.current !== session) return;
         await stopLocalAudio();
         const client = await getClient();
         if (current.current !== session) return;
         const { accessToken } = await getCredentials();
         if (current.current !== session) return;
-        const { type, id } = await startStreamLessonCall(accessToken, lessonId, languageCode);
+        const id = await prepareStreamLessonCall(accessToken);
+        if (current.current !== session) return;
+        session.remote = { id, accessToken };
+        const { type, teacher } = await startStreamLessonCall(accessToken, id, lessonId, languageCode, withTeacher);
         const call = client.call(type, id, { reuseInstance: true });
         session.call = call;
         if (current.current !== session) return;
+        setTeacher(teacher);
+        const ended = call.on("call.ended", () => {
+          if (current.current !== session) return;
+          setStatus("ended");
+          if (teacher) setError("The AI teacher session ended. You can start a new call or use local practice.");
+          void release(session).catch(() => undefined);
+        });
+        session.unsubscribe = ended;
 
         setStatus("connecting");
         await call.camera.disable();
@@ -100,13 +128,16 @@ export function useStreamLessonCall(stopLocalAudio: () => Promise<void>) {
         session.unsubscribe = () => {
           connection.unsubscribe();
           microphone.unsubscribe();
+          ended();
         };
         if (current.current !== session) session.unsubscribe();
       } catch {
         if (current.current !== session) return;
         setError(session.call
           ? "Could not join the audio call. Check your connection and try again."
-          : "Could not prepare the audio call. Check your connection and try again.");
+          : withTeacher
+            ? "Could not prepare the AI teacher call. Try again or choose Stream only."
+            : "Could not prepare the audio call. Check your connection and try again.");
         setStatus("error");
         void release(session).catch(() => undefined);
       }
@@ -156,5 +187,5 @@ export function useStreamLessonCall(stopLocalAudio: () => Promise<void>) {
     }
   }
 
-  return { supported: supportsStreamCalls, status, muted, micBusy, error, start, toggleMic, end };
+  return { supported: supportsStreamCalls, status, teacher, muted, micBusy, error, start, toggleMic, end };
 }

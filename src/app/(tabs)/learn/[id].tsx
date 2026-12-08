@@ -10,8 +10,8 @@ import {
   useLearningProgressHydrated,
   useLearningProgressStore,
 } from "../../../../store/learning-progress-store";
-import { Link, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Link, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth0 } from "react-native-auth0";
@@ -40,7 +40,7 @@ export default function AudioLessonRoute() {
   const validLesson = Boolean(lesson && unit && language && unit.languageCode === selectedCode);
   const completed = Boolean(user && lesson && completedByUser[user.sub]?.[lesson.id]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!progressHydrated || !languageHydrated || !user || !lesson || !validLesson || completed) return;
     let active = true;
     void startLesson(user.sub, lesson.id).then(
@@ -48,7 +48,7 @@ export default function AudioLessonRoute() {
       () => { if (active) setStartError(true); },
     );
     return () => { active = false; };
-  }, [completed, languageHydrated, lesson, progressHydrated, startLesson, user, validLesson]);
+  }, [completed, languageHydrated, lesson, progressHydrated, startLesson, user, validLesson]));
 
   async function finishLesson() {
     if (!user || !lesson || saving) return;
@@ -62,7 +62,7 @@ export default function AudioLessonRoute() {
     } catch {
       if (focusedOperation.isCurrent(operation)) setCompletionError(true);
     } finally {
-      if (focusedOperation.isCurrent(operation)) setSaving(false);
+      setSaving(false);
     }
   }
 

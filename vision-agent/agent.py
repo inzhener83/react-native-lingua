@@ -27,6 +27,8 @@ LANGUAGES = {
     "de": "German",
     "zh": "Mandarin Chinese",
 }
+CALL_ID = re.compile(r"([a-f0-9]{24})-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+active_calls: dict[str, str] = {}
 
 
 class VoiceEdge(getstream.Edge):
@@ -36,20 +38,32 @@ class VoiceEdge(getstream.Edge):
 
 
 async def require_service_token(authorization: str = Header(default="")):
-    token = os.environ.get("VISION_AGENT_SERVICE_TOKEN")
+    token = os.environ.get("VISION_AGENT_SERVICE_TOKEN", "").strip()
     if not token or not hmac.compare_digest(
         authorization.encode(), f"Bearer {token}".encode()
     ):
         raise HTTPException(status_code=401, detail="Invalid teacher service token")
 
 
-async def require_audio_call(request: Request, _=Depends(require_service_token)):
+async def require_audio_call(call_id: str, request: Request, _=Depends(require_service_token)):
     try:
         body = await request.json()
     except ValueError as error:
         raise HTTPException(status_code=422, detail="Expected an audio_call request") from error
-    if not isinstance(body, dict) or body.get("call_type") != "audio_call":
+    match = CALL_ID.fullmatch(call_id)
+    if not match or not isinstance(body, dict) or body.get("call_type") != "audio_call":
         raise HTTPException(status_code=422, detail="Expected an audio_call request")
+
+    learner = match[1]
+    if learner in active_calls:
+        raise HTTPException(status_code=429, detail="A teacher call is already active for this learner")
+    active_calls[learner] = call_id
+    try:
+        yield
+    except (Exception, asyncio.CancelledError):
+        if active_calls.get(learner) == call_id:
+            active_calls.pop(learner)
+        raise
 
 
 async def create_agent() -> Agent:
@@ -82,38 +96,43 @@ def lesson_instructions(custom: dict) -> str:
 
 
 async def join_call(agent: Agent, call_type: str, call_id: str) -> None:
+    match = CALL_ID.fullmatch(call_id)
+    if call_type != "audio_call" or not match:
+        await agent.close()
+        return
+
+    learner = match[1]
+    # The Expo backend already created the call. A mistyped ID must not create another.
+    call = agent.edge.client.video.call(call_type, call_id)
+    entered_call = False
     try:
-        if call_type != "audio_call":
-            raise ValueError("Lingua only supports audio_call sessions")
-        # The Expo backend already created the call. A mistyped ID must not create another.
-        call = agent.edge.client.video.call(call_type, call_id)
         async with asyncio.timeout(10):
             details = (await call.get()).data.call
-        if details.ended_at or details.settings.video.enabled or details.settings.screensharing.enabled:
+        if details.ended_at:
+            return
+        if details.settings.video.enabled or details.settings.screensharing.enabled:
             raise ValueError("The lesson call must be active and have video and screen sharing disabled")
 
         agent.instructions = Instructions(input_text=lesson_instructions(details.custom))
         agent.llm.set_instructions(agent.instructions)
-    except asyncio.CancelledError:
-        await agent.close()
-        raise
-    except ValueError as error:
-        logger.warning("Cannot start lesson: %s", error)
-        await agent.close()
-        return
-    except Exception as error:
-        logger.error("Could not load Stream lesson call (%s)", type(error).__name__)
-        await agent.close()
-        return
-
-    try:
         async with agent.join(call, participant_wait_timeout=20):
+            entered_call = True
             await agent.simple_response(
                 "Greet the learner in English and introduce the first phrase with its Russian translation."
             )
             await agent.finish()
     except Exception as error:
         logger.error("The teacher session ended with an error (%s)", type(error).__name__)
+        try:
+            async with asyncio.timeout(5):
+                await call.end()
+        except Exception as end_error:
+            logger.error("Could not end the failed lesson call (%s)", type(end_error).__name__)
+    finally:
+        if active_calls.get(learner) == call_id:
+            active_calls.pop(learner)
+        if not entered_call:
+            await agent.close()
 
 
 def build_runner() -> Runner:

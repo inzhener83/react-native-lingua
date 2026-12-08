@@ -7,10 +7,10 @@ import {
   useLearningProgressHydrated,
   useLearningProgressStore,
 } from "../../../store/learning-progress-store";
-import { Link, router, useLocalSearchParams } from "expo-router";
+import { Link, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth0 } from "react-native-auth0";
@@ -51,7 +51,7 @@ export default function LessonDetailScreen() {
     if (focusedOperation.isCurrent(operation)) router.replace("/learn");
   }
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (progressHydrated && languageHydrated && user && lesson && isSelectedLanguageLesson && !isCompleted) {
       let active = true;
       void startLesson(user.sub, lesson.id).then(
@@ -60,7 +60,7 @@ export default function LessonDetailScreen() {
       );
       return () => { active = false; };
     }
-  }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]);
+  }, [isCompleted, isSelectedLanguageLesson, languageHydrated, lesson, progressHydrated, startLesson, user]));
 
   if (isLoading || !languageHydrated || !progressHydrated) return null;
 

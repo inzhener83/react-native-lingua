@@ -91,7 +91,7 @@ export const useLearningProgressStore = create<LearningProgressState>()(
         activeLessonByUser: state.activeLessonByUser,
       }),
       onRehydrateStorage: () => (_state, error) => {
-        useHydrationErrors.getState().setError("progress", Boolean(error));
+        useHydrationErrors.getState().setError("progress", error);
       },
     },
   ),

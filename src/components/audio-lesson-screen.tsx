@@ -2,6 +2,7 @@ import { StyledImage } from "@/components/styled-image";
 import type { useStreamLessonCall } from "@/hooks/use-stream-lesson-call";
 import { images } from "../../constants/images";
 import type { LearningLesson, SupportedLanguage } from "../../types/learning";
+import { Link } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
@@ -143,6 +144,11 @@ export function AudioLessonScreen({
           <Text className="ml-[16px] font-poppins text-[11px] leading-[16px] text-[#62708F]" numberOfLines={1}>
             {userLabel}
           </Text>
+          {streamCall.status === "joined" ? (
+            <Text className="ml-[16px] font-poppins text-[11px] leading-[16px] text-[#62708F]">
+              {streamCall.teacher ? "AI voice · Audio processed by OpenAI" : "Stream only · AI teacher off"}
+            </Text>
+          ) : null}
         </View>
         <View className="h-[42px] min-w-[51px] items-center justify-center rounded-full border border-[#E5E8F0] bg-white px-[7px]">
           <Text className="font-poppins-medium text-[13px] text-lingua-text">{progressLabel}</Text>
@@ -196,15 +202,25 @@ export function AudioLessonScreen({
               <>
                 <View className="mt-[10px] flex-row items-center justify-between">
                   {streamCall.supported && !callActive ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: audioBusy || recording }}
-                      className="rounded-full bg-lingua-deep-purple px-[12px] py-[7px] disabled:opacity-50"
-                      disabled={audioBusy || recording}
-                      onPress={() => streamCall.start(lesson.id, language.code)}
-                    >
-                      <Text className="font-poppins-medium text-[11px] text-white">Start call</Text>
-                    </Pressable>
+                    <View className="flex-row items-center gap-[5px]">
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: audioBusy || recording }}
+                        className="rounded-full bg-lingua-deep-purple px-[10px] py-[7px] disabled:opacity-50"
+                        disabled={audioBusy || recording}
+                        onPress={() => streamCall.start(lesson.id, language.code)}
+                      >
+                        <Text className="font-poppins-medium text-[11px] text-white">Start AI call</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        className="rounded-full bg-white px-[9px] py-[7px] disabled:opacity-50"
+                        disabled={audioBusy || recording}
+                        onPress={() => streamCall.start(lesson.id, language.code, false)}
+                      >
+                        <Text className="font-poppins-medium text-[11px] text-lingua-text">Stream only</Text>
+                      </Pressable>
+                    </View>
                   ) : null}
                   <Pressable
                     accessibilityRole="button"
@@ -307,6 +323,13 @@ export function AudioLessonScreen({
           ))}
           <Text className="mt-[10px] font-poppins-semibold text-[13px] text-lingua-text">Teacher focus</Text>
           <Text className="mt-[3px] font-poppins text-[12px] leading-[19px] text-[#62708F]">{teacherContext}</Text>
+          {!callActive ? (
+            <Link asChild href={{ pathname: "/lesson/[id]", params: { id: lesson.id } }}>
+              <Pressable accessibilityRole="link" className="min-h-[44px] justify-center">
+                <Text className="font-poppins-medium text-[13px] text-lingua-deep-purple">View lesson vocabulary</Text>
+              </Pressable>
+            </Link>
+          ) : null}
         </View>
 
         {ended ? (

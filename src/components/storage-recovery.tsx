@@ -12,17 +12,19 @@ export function StorageRecovery() {
   const progressFailed = useHydrationErrors((state) => state.progress);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [resettable, setResettable] = useState<string[]>([]);
 
   async function recover(reset: boolean) {
+    if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
       if (reset) {
         // A corrupt store cannot be parsed into per-account records.
-        const keys = [
-          languageFailed ? "lingua-selected-languages" : null,
-          progressFailed ? "lingua-learning-progress" : null,
-        ].filter((key): key is string => key !== null);
+        const failures = useHydrationErrors.getState();
+        const keys = resettable.filter((key) => key === "lingua-selected-languages"
+          ? failures.language === "corrupt" : failures.progress === "corrupt");
+        if (keys.length === 0) return;
         await AsyncStorage.multiRemove(keys);
       }
 
@@ -30,8 +32,16 @@ export function StorageRecovery() {
         languageFailed ? useLanguageStore.persist.rehydrate() : Promise.resolve(),
         progressFailed ? useLearningProgressStore.persist.rehydrate() : Promise.resolve(),
       ]);
-      if (useHydrationErrors.getState().language || useHydrationErrors.getState().progress) {
-        setMessage("Local data could not be loaded. Try again or reset the affected data.");
+      const failures = useHydrationErrors.getState();
+      const recoverable = [
+        failures.language === "corrupt" ? "lingua-selected-languages" : null,
+        failures.progress === "corrupt" ? "lingua-learning-progress" : null,
+      ].filter((key): key is string => key !== null);
+      setResettable(recoverable);
+      if (failures.language || failures.progress) {
+        setMessage(recoverable.length
+          ? "Some saved data is corrupted. You can retry or reset the corrupted data."
+          : "Device storage is unavailable. Try again.");
       }
     } catch {
       setMessage("Could not access device storage. Please try again.");
@@ -41,7 +51,7 @@ export function StorageRecovery() {
   }
 
   return (
-    <Modal visible={languageFailed || progressFailed} onRequestClose={() => {}}>
+    <Modal visible={Boolean(languageFailed || progressFailed)} onRequestClose={() => {}}>
       <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
         <StatusBar style="dark" />
         <View className="flex-1 justify-center px-7">
@@ -66,16 +76,18 @@ export function StorageRecovery() {
               {busy ? "Please wait..." : "Try again"}
             </Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            className="mt-3 min-h-[48px] items-center justify-center"
-            disabled={busy}
-            onPress={() => void recover(true)}
-          >
-            <Text className="font-poppins-medium text-[15px] text-lingua-error">
-              Reset affected data for all accounts
-            </Text>
-          </Pressable>
+          {resettable.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              className="mt-3 min-h-[48px] items-center justify-center"
+              disabled={busy}
+              onPress={() => void recover(true)}
+            >
+              <Text className="font-poppins-medium text-[15px] text-lingua-error">
+                Reset corrupted data for all accounts
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </SafeAreaView>
     </Modal>

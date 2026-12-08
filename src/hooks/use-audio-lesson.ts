@@ -26,8 +26,8 @@ export function useAudioLesson() {
 
   const stopAll = useCallback(async () => {
     generation.current += 1;
-    playerRef.current.pause();
     try {
+      playerRef.current.pause();
       await Speech.stop();
       if (recorder.isRecording) {
         await recorder.stop();
@@ -47,18 +47,26 @@ export function useAudioLesson() {
 
   const speak = useCallback(async (text: string, locale: string) => {
     if (pending.current || recorder.isRecording) return;
+    pending.current = true;
+    const operation = generation.current;
     setError(null);
     try {
       player.pause();
       await Speech.stop();
+      if (operation !== generation.current) return;
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+      if (operation !== generation.current) return;
       Speech.speak(text, {
         language: locale,
         rate: 0.9,
-        onError: () => setError("Could not play the teacher voice. Try again."),
+        onError: () => {
+          if (operation === generation.current) setError("Could not play the teacher voice. Try again.");
+        },
       });
     } catch {
-      setError("Could not play the teacher voice. Try again.");
+      if (operation === generation.current) setError("Could not play the teacher voice. Try again.");
+    } finally {
+      pending.current = false;
     }
   }, [player, recorder]);
 
@@ -76,24 +84,34 @@ export function useAudioLesson() {
         await setAudioModeAsync({ allowsRecording: false });
       } else {
         const permission = await requestRecordingPermissionsAsync();
+        if (operation !== generation.current) return;
         if (!permission.granted) {
           setError("Allow microphone access to record your voice.");
           return;
         }
-        if (operation !== generation.current) return;
         player.pause();
         await Speech.stop();
         if (operation !== generation.current) return;
         await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-        if (operation !== generation.current) return;
+        if (operation !== generation.current) {
+          await setAudioModeAsync({ allowsRecording: false });
+          return;
+        }
         await recorder.prepareToRecordAsync();
-        if (operation !== generation.current) return;
+        if (operation !== generation.current) {
+          try {
+            await recorder.stop();
+          } finally {
+            await setAudioModeAsync({ allowsRecording: false });
+          }
+          return;
+        }
         setRecordingUri(null);
         recorder.record();
         setRecording(true);
       }
     } catch {
-      setError("Could not record audio. Check microphone access and try again.");
+      if (operation === generation.current) setError("Could not record audio. Check microphone access and try again.");
       setRecording(false);
     } finally {
       pending.current = false;
@@ -103,14 +121,20 @@ export function useAudioLesson() {
 
   const replayRecording = useCallback(async () => {
     if (!recordingUri || !playerStatus.isLoaded || pending.current || recorder.isRecording) return;
+    pending.current = true;
+    const operation = generation.current;
     setError(null);
     try {
       await Speech.stop();
+      if (operation !== generation.current) return;
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+      if (operation !== generation.current) return;
       await player.seekTo(0);
-      player.play();
+      if (operation === generation.current) player.play();
     } catch {
-      setError("Could not replay your recording. Try recording again.");
+      if (operation === generation.current) setError("Could not replay your recording. Try recording again.");
+    } finally {
+      pending.current = false;
     }
   }, [player, playerStatus.isLoaded, recorder, recordingUri]);
 

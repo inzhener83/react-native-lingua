@@ -48,7 +48,7 @@ async function signToken(payload: Record<string, string | number | boolean>, sec
   return `${message}.${base64Url(new Uint8Array(signature))}`;
 }
 
-async function postToStream(path: string, body: object, apiKey: string, secret: string) {
+async function postToStream(path: string, body: object, apiKey: string, secret: string, allowMissing = false) {
   const issuedAt = Math.floor(Date.now() / 1000);
   const serverToken = await signToken(
     { server: true, iat: issuedAt, exp: issuedAt + serverTokenLifetimeSeconds },
@@ -67,7 +67,7 @@ async function postToStream(path: string, body: object, apiKey: string, secret: 
       signal: AbortSignal.timeout(10_000),
     },
   );
-  if (!response.ok) {
+  if (!response.ok && !(allowMissing && response.status === 404)) {
     const body: unknown = await response.json().catch(() => null);
     const code = body && typeof body === "object" && "code" in body && typeof body.code === "number"
       ? body.code : undefined;
@@ -80,17 +80,21 @@ export async function ensureStreamUser(userId: string, apiKey: string, secret: s
 }
 
 export async function endLessonCall(call: { type: string; id: string }, apiKey: string, secret: string) {
-  await postToStream(`/video/call/${call.type}/${call.id}/mark_ended`, {}, apiKey, secret);
+  await postToStream(`/video/call/${call.type}/${call.id}/mark_ended`, {}, apiKey, secret, true);
+}
+
+export function lessonCallPrefix(userId: string) {
+  return `${userId.slice(7, 31)}-`;
 }
 
 export async function createLessonCall(
   userId: string,
+  id: string,
   lesson: { id: string; languageCode: string },
   apiKey: string,
   secret: string,
 ) {
   const type = "audio_call";
-  const id = crypto.randomUUID();
   await postToStream(`/video/call/${type}/${id}`, {
     data: {
       created_by_id: userId,
@@ -98,6 +102,8 @@ export async function createLessonCall(
       custom: { lessonId: lesson.id, languageCode: lesson.languageCode },
       video: false,
       settings_override: {
+        limits: { max_duration_seconds: 1200 },
+        session: { inactivity_timeout_seconds: 60 },
         audio: { mic_default_on: false, default_device: "speaker" },
         // Stream validates resolution even when these tracks are disabled.
         video: { enabled: false, camera_default_on: false, target_resolution: { width: 640, height: 480 } },
